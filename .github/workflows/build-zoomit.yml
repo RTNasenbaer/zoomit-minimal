@@ -14,7 +14,7 @@ jobs:
         shell: pwsh
         run: git config --system core.longpaths true
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
