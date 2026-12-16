@@ -11,19 +11,19 @@ enum class RecordingFormat
 };
 
 DWORD	g_ToggleKey = (HOTKEYF_CONTROL << 8)| '1';
-DWORD	g_LiveZoomToggleKey = ((HOTKEYF_CONTROL) << 8)| '4';
+DWORD	g_LiveZoomToggleKey = ((HOTKEYF_CONTROL) << 8)| '3';
 DWORD	g_DrawToggleKey = ((HOTKEYF_CONTROL) << 8)| '2';
-DWORD	g_BreakToggleKey = ((HOTKEYF_CONTROL) << 8)| '3';
-DWORD	g_DemoTypeToggleKey = ((HOTKEYF_CONTROL) << 8) | '7';
-DWORD	g_RecordToggleKey = ((HOTKEYF_CONTROL) << 8) | '5';
-DWORD   g_SnipToggleKey = ((HOTKEYF_CONTROL) << 8) | '6';
-DWORD   g_SnipSaveToggleKey = ((HOTKEYF_CONTROL | HOTKEYF_SHIFT) << 8) | '6';
-DWORD   g_SnipPanoramaToggleKey = ((HOTKEYF_CONTROL) << 8) | '8';
-DWORD   g_SnipPanoramaSaveToggleKey = ((HOTKEYF_CONTROL | HOTKEYF_SHIFT) << 8) | '8';
-DWORD   g_SnipOcrToggleKey = ((HOTKEYF_CONTROL | HOTKEYF_ALT) << 8) | '6';
+DWORD	g_BreakToggleKey = 0;
+DWORD	g_DemoTypeToggleKey = 0;
+DWORD	g_RecordToggleKey = 0;
+DWORD   g_SnipToggleKey = 0;
+DWORD   g_SnipSaveToggleKey = 0;
+DWORD   g_SnipPanoramaToggleKey = 0;
+DWORD   g_SnipPanoramaSaveToggleKey = 0;
+DWORD   g_SnipOcrToggleKey = 0;
 // Unassigned by default. Dictation is normally armed by tapping Space during the snip drag.
 DWORD   g_SnipDictateToggleKey = 0;
-DWORD   g_MirrorToggleKey = ((HOTKEYF_CONTROL) << 8) | '9';
+DWORD   g_MirrorToggleKey = 0;
 BOOLEAN g_MirrorTrackWindow = TRUE;
 
 DWORD	g_ShowExpiredTime = 1;

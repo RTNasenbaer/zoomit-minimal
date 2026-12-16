@@ -2564,6 +2564,22 @@ constexpr DWORD GetKeyMod( DWORD Key )
 
 //----------------------------------------------------------------------------
 //
+// IsAltGrCombo
+//
+// Windows reports AltGr as Ctrl+Alt. On layouts such as German, { [ ] } and
+// other characters are typed with AltGr, so a registered Ctrl+Alt hotkey would
+// swallow them system-wide. This build therefore never registers Ctrl+Alt.
+//
+//----------------------------------------------------------------------------
+constexpr bool IsAltGrCombo( DWORD Key )
+{
+    const DWORD mods = Key >> 8;
+    return (mods & HOTKEYF_CONTROL) && (mods & HOTKEYF_ALT);
+}
+
+
+//----------------------------------------------------------------------------
+//
 // AdvancedBreakProc
 //
 //----------------------------------------------------------------------------
@@ -5681,6 +5697,18 @@ INT_PTR CALLBACK OptionsProc( HWND hDlg, UINT message,
             newSnipDictateToggleKey = g_SnipDictateToggleKey;
             newMirrorToggleKey = static_cast<DWORD>(SendMessage( GetDlgItem( g_OptionsTabs[MIRROR_PAGE].hPage, IDC_MIRROR_HOTKEY), HKM_GETHOTKEY, 0, 0 ));
 
+            // This build only keeps zoom, live zoom and draw; the other hotkeys stay unassigned.
+            newBreakToggleKey = newDemoTypeToggleKey = newRecordToggleKey = 0;
+            newSnipToggleKey = newSnipSaveToggleKey = newSnipPanoramaToggleKey = newSnipPanoramaSaveToggleKey = 0;
+            newSnipOcrToggleKey = newSnipDictateToggleKey = newMirrorToggleKey = 0;
+
+            if( IsAltGrCombo( newToggleKey ) || IsAltGrCombo( newLiveZoomToggleKey ) || IsAltGrCombo( newDrawToggleKey )) {
+
+                MessageBox( hDlg, L"Hotkeys using both Ctrl and Alt are not allowed.\nWindows treats AltGr as Ctrl+Alt, so they would block typing characters like { [ ] }.\nSelect a different hotkey.",
+                    APPNAME, MB_ICONERROR );
+                break;
+            }
+
             newToggleMod = GetKeyMod( newToggleKey );
             newLiveZoomToggleMod = GetKeyMod( newLiveZoomToggleKey );
             newDrawToggleMod = GetKeyMod( newDrawToggleKey );
@@ -7938,6 +7966,12 @@ LRESULT APIENTRY MainWndProc(
         }
 
         g_PenWidth = g_RootPenWidth;
+
+        // This build only keeps zoom, live zoom and draw. Ignore any hotkeys
+        // for the removed features that an older settings registry may hold.
+        g_BreakToggleKey = g_DemoTypeToggleKey = g_RecordToggleKey = 0;
+        g_SnipToggleKey = g_SnipSaveToggleKey = g_SnipPanoramaToggleKey = g_SnipPanoramaSaveToggleKey = 0;
+        g_SnipOcrToggleKey = g_SnipDictateToggleKey = g_MirrorToggleKey = 0;
 
         g_ToggleMod = GetKeyMod( g_ToggleKey );
         g_LiveZoomToggleMod = GetKeyMod( g_LiveZoomToggleKey );
