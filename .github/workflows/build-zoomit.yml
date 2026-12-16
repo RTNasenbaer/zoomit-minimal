@@ -1,0 +1,63 @@
+name: Build ZoomIt
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [zoomit-minimal]
+
+jobs:
+  build:
+    # windows-latest ships Visual Studio 2026 (toolset v145), which ZoomItBreak requires.
+    runs-on: windows-latest
+    steps:
+      - name: Enable long paths for git
+        shell: pwsh
+        run: git config --system core.longpaths true
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Show toolchain
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Workload.NativeDesktop -property installationPath
+          if (-not $vs) { throw "No Visual Studio with the C++ desktop workload found on this runner" }
+          Write-Host "Visual Studio: $vs"
+          Write-Host "MSVC toolsets:"; Get-ChildItem "$vs\VC\Tools\MSVC" -Name
+          Write-Host "Windows SDKs:"; Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Name
+
+      # ZoomIt embeds ZoomItBreak64.scr, so the break project has to be built first.
+      - name: Build ZoomItBreak
+        shell: pwsh
+        working-directory: src/modules/ZoomIt/ZoomItBreak
+        run: ../../../../tools/build/build.ps1 -Platform x64 -Configuration Release
+
+      - name: Build ZoomIt
+        shell: pwsh
+        working-directory: src/modules/ZoomIt/ZoomIt
+        run: ../../../../tools/build/build.ps1 -Platform x64 -Configuration Release
+
+      - name: Locate ZoomIt output folder
+        id: out
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter PowerToys.ZoomIt.exe | Where-Object { $_.FullName -match 'x64\\Release' } | Select-Object -First 1
+          if (-not $exe) { throw "PowerToys.ZoomIt.exe not found after build" }
+          Write-Host "Found: $($exe.FullName)"
+          "dir=$($exe.DirectoryName)" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZoomIt-x64-Release
+          path: ${{ steps.out.outputs.dir }}
+          if-no-files-found: error
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: artifacts/logs/**
+          if-no-files-found: ignore
