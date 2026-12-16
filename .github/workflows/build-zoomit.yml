@@ -34,6 +34,27 @@ jobs:
         shell: pwsh
         run: Remove-Item global.json
 
+      - uses: microsoft/setup-msbuild@v2
+      - uses: nuget/setup-nuget@v2
+
+      # build.ps1 only restores the project it builds, not the projects ZoomIt references.
+      # Restore the whole dependency chain explicitly:
+      #   packages.config -> ZoomIt, logger, SettingsAPI (into <repo>\packages)
+      #   PackageReference -> EtwTrace (CppWinRT + WIL, which provides wil\stl.h)
+      - name: Restore NuGet packages
+        shell: pwsh
+        run: |
+          $root = (Get-Location).Path
+          foreach ($dir in 'src/modules/ZoomIt/ZoomIt', 'src/common/logger', 'src/common/SettingsAPI') {
+            Write-Host "== nuget restore $dir"
+            nuget restore "$dir/packages.config" -PackagesDirectory "$root/packages" -ConfigFile "$root/nuget.config" -NonInteractive
+            if ($LASTEXITCODE) { throw "nuget restore failed for $dir" }
+          }
+          Write-Host "== msbuild restore EtwTrace"
+          msbuild src/common/Telemetry/EtwTrace/EtwTrace.vcxproj -t:restore -p:Platform=x64 -p:Configuration=Release "-p:SolutionDir=$root\" -nologo -v:minimal
+          if ($LASTEXITCODE) { throw "msbuild restore failed for EtwTrace" }
+          Write-Host "== packages folder:"; Get-ChildItem "$root/packages" -Name
+
       # ZoomIt embeds ZoomItBreak64.scr, so the break project has to be built first.
       - name: Build ZoomItBreak
         shell: pwsh
