@@ -28,6 +28,12 @@ jobs:
           Write-Host "MSVC toolsets:"; Get-ChildItem "$vs\VC\Tools\MSVC" -Name
           Write-Host "Windows SDKs:"; Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Name
 
+      # The repo pins .NET SDK 11.0.101 in global.json, which the runner does not have.
+      # ZoomIt is pure C++, so the pin is not needed here (only removed in this CI checkout).
+      - name: Ignore the repo's .NET SDK pin
+        shell: pwsh
+        run: Remove-Item global.json
+
       # ZoomIt embeds ZoomItBreak64.scr, so the break project has to be built first.
       - name: Build ZoomItBreak
         shell: pwsh
@@ -53,6 +59,25 @@ jobs:
           name: ZoomIt-x64-Release
           path: ${{ steps.out.outputs.dir }}
           if-no-files-found: error
+
+      # On failure: show the real compiler/restore errors in the job log, the run summary and as annotations.
+      - name: Print build errors
+        if: failure()
+        shell: pwsh
+        run: |
+          $errs = Get-ChildItem artifacts/logs -Recurse -Filter *.errors.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName }
+          $first = $errs | Select-Object -First 60
+          $tail = Get-ChildItem artifacts/logs -Recurse -Filter *.all.log -ErrorAction SilentlyContinue | ForEach-Object { "=== $($_.Name) (last 80 lines)"; Get-Content $_.FullName -Tail 80 }
+          Write-Host "=== errors.log"; $first | ForEach-Object { Write-Host $_ }
+          $first | Select-Object -First 10 | ForEach-Object { Write-Host "::error title=ZoomIt build::$_" }
+          "### Build errors" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          $first >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          "### End of full log" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
+          $tail >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
 
       - name: Upload build logs on failure
         if: failure()
