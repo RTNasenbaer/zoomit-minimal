@@ -1,49 +1,67 @@
-# ZoomIt (minimal hotkeys)
+# ZoomIt minimal
 
-A small patched build of [ZoomIt](https://learn.microsoft.com/sysinternals/downloads/zoomit), taken from the
-[Microsoft PowerToys](https://github.com/microsoft/PowerToys) source (`src/modules/ZoomIt`).
-This is a personal fork and is **not affiliated with or endorsed by Microsoft**.
+ZoomIt with three hotkeys and nothing else: **zoom**, **draw** and **live zoom**.
+
+It's a patched build of [Sysinternals ZoomIt](https://learn.microsoft.com/sysinternals/downloads/zoomit),
+made from the ZoomIt source in [Microsoft PowerToys](https://github.com/microsoft/PowerToys).
+This is a personal project and is **not affiliated with or endorsed by Microsoft**.
 
 ## Why
 
-Newer ZoomIt versions register extra `Ctrl+Alt+<number>` hotkeys (record window, OCR, mirror window).
-On many keyboard layouts (for example German) Windows reports **AltGr as Ctrl+Alt**, so these hotkeys
-swallow characters such as `]` while typing code.
+Newer ZoomIt versions register `Ctrl+Alt+<number>` hotkeys. On layouts such as German, Windows treats
+**AltGr as Ctrl+Alt**, so those hotkeys swallow characters like `]` while you type code.
+This build keeps only the three features most people use for presenting, on hotkeys that never collide with AltGr.
 
-## What is different from upstream
+## Hotkeys
 
-Only three hotkeys remain:
+| Hotkey | Feature |
+|--------|---------|
+| `Ctrl+1` | Zoom (draw by clicking the left mouse button while zoomed) |
+| `Ctrl+2` | Draw without zooming |
+| `Ctrl+3` | Live zoom (`Ctrl+Shift+3` for live draw) |
 
-| Hotkey | Function |
-|--------|----------|
-| `Ctrl+1` | Zoom |
-| `Ctrl+2` | Draw without zoom |
-| `Ctrl+3` | Live zoom (upstream default: `Ctrl+4`) |
+Press `Esc` or right-click to leave any mode. Inside zoom and draw, the usual ZoomIt keys still work:
+mouse wheel or arrow keys to zoom, `R` `G` `B` `O` `Y` `P` `W` `K` for pen colors, `Ctrl+Z` to undo, `E` to erase,
+`T` to type text, `Ctrl+C` to copy and `Ctrl+S` to save.
 
-- Break timer, DemoType, recording, snip, panorama, OCR, dictation and DemoMirror have no hotkeys.
-  They are forced off at startup and when the options dialog is saved, even if an old settings registry still holds values.
-- The three remaining hotkeys can still be changed in the options dialog, but combinations that use
-  both `Ctrl` and `Alt` are rejected.
-- The options dialog only shows the Zoom, Draw and LiveZoom tabs. The unused feature code and the other
-  tabs are still in the source, just hidden and without hotkeys. The diff is small: see `src/modules/ZoomIt/ZoomIt/ZoomItSettings.h` and `Zoomit.cpp`.
+You can change all three hotkeys under **Options**. Combinations with both `Ctrl` and `Alt` are rejected,
+so AltGr characters keep working.
 
-## Getting a build
+## Install
 
-Windows only. The **Build ZoomIt** workflow (Actions tab, or *Run workflow*) builds `PowerToys.ZoomIt.exe`
-for x64 and uploads it as the `ZoomIt-x64-Release` artifact.
+1. Download the newest zip from [Releases](../../releases). Builds are currently marked **beta**.
+2. Unpack it anywhere and run `ZoomIt.exe`. There's no installer.
+3. On first start, accept the Sysinternals license and check the hotkeys in the options window.
 
-Run the exe directly with no arguments for standalone behavior. Before the first start, close any running ZoomIt
-(Sysinternals or the PowerToys module), because they share settings and hotkeys. Old settings live in
-`HKCU\Software\Sysinternals\Zoomit`. Delete that key once if you want the new defaults (for example live zoom on `Ctrl+3`).
+ZoomIt then lives in the tray. Right-click the tray icon for Options, the three features and Exit.
+Tick **Run ZoomIt when Windows starts** in Options to start it automatically.
 
-To build locally you need Visual Studio 2026 with the "Desktop development with C++" workload and the Windows SDK;
-see the PowerToys developer docs in `doc/devdocs/readme.md`.
+Notes:
 
-## Status
+- Close any other ZoomIt first (the Sysinternals download or the PowerToys module). They share settings and
+  would compete for the same hotkeys.
+- Settings are stored in `HKCU\Software\Sysinternals\Zoomit`. If you used ZoomIt before, delete that key once to
+  get the defaults above. Any hotkeys an old install set for removed features are ignored.
+- The exe isn't code-signed, so Windows SmartScreen or company security software may warn about it.
 
-Personal tool, built from reading the source. Use at your own risk.
+## What was removed
+
+Break timer, recording, snip and OCR, panorama, dictation, DemoType and DemoMirror. They have no hotkeys,
+no tray entries and no options tabs. Their source code is still in the repository, unused, which keeps the
+patch small and easy to update from upstream.
+
+## Building
+
+Every push to the `zoomit-minimal` branch builds the app with GitHub Actions
+([workflow](.github/workflows/build-zoomit.yml)) and publishes the zip as a beta release.
+
+To build locally you need Windows, Visual Studio 2026 with the *Desktop development with C++* workload and
+the Windows SDK. Follow the restore and build steps in the workflow.
+
+The repository contains only what ZoomIt needs to build: `src/modules/ZoomIt` plus a few shared libraries from
+`src/common` and the PowerToys build configuration.
 
 ## License and credits
 
-ZoomIt is by Mark Russinovich (Sysinternals). The source is part of PowerToys and licensed under the MIT license,
-Copyright (c) Microsoft Corporation. See `LICENSE` and `NOTICE.md`, which are kept unchanged.
+ZoomIt is by Mark Russinovich (Sysinternals). The source comes from PowerToys and is MIT-licensed,
+Copyright (c) Microsoft Corporation. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md), both unchanged.
