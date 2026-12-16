@@ -24,8 +24,8 @@ Only three hotkeys remain:
   They are forced off at startup and when the options dialog is saved, even if an old settings registry still holds values.
 - The three remaining hotkeys can still be changed in the options dialog, but combinations that use
   both `Ctrl` and `Alt` are rejected.
-- The unused feature code and options tabs are still in the source, just without hotkeys. The diff is small:
-  see `src/modules/ZoomIt/ZoomIt/ZoomItSettings.h` and `Zoomit.cpp`.
+- The options dialog only shows the Zoom, Draw and LiveZoom tabs. The unused feature code and the other
+  tabs are still in the source, just hidden and without hotkeys. The diff is small: see `src/modules/ZoomIt/ZoomIt/ZoomItSettings.h` and `Zoomit.cpp`.
 
 ## Getting a build
 

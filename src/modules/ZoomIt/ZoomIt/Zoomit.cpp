@@ -143,6 +143,10 @@ OPTION_TABS g_OptionsTabs[] = {
     { _T("DemoMirror"), NULL }
 };
 
+// This build only exposes zoom, draw and live zoom in the options dialog (in Ctrl+1/2/3 order).
+// The other pages are still created hidden so the settings code can read them, but they get no tab.
+static const int g_VisibleOptionsTabs[] = { ZOOM_PAGE, DRAW_PAGE, LIVE_PAGE };
+
 static const TCHAR* g_RecordingFormats[] = {
     _T("GIF"),
     _T("MP4")
@@ -3608,11 +3612,14 @@ VOID OptionsAddTabs( HWND hOptionsDlg, HWND hTabCtrl )
     GetWindowRect( hTabCtrl, &rc );
     for( i = 0; i < sizeof( g_OptionsTabs )/sizeof(g_OptionsTabs[0]); i++ ) {
 
-        tcItem.mask = TCIF_TEXT;
-        tcItem.pszText = g_OptionsTabs[i].TabTitle;
-        TabCtrl_InsertItem( hTabCtrl, i, &tcItem );
         g_OptionsTabs[i].hPage = CreateDialog( g_hInstance, g_OptionsTabs[i].TabTitle,
                     hOptionsDlg, OptionsTabProc );
+    }
+    for( i = 0; i < static_cast<int>( _countof( g_VisibleOptionsTabs ) ); i++ ) {
+
+        tcItem.mask = TCIF_TEXT;
+        tcItem.pszText = g_OptionsTabs[g_VisibleOptionsTabs[i]].TabTitle;
+        TabCtrl_InsertItem( hTabCtrl, i, &tcItem );
     }
 
     TabCtrl_AdjustRect( hTabCtrl, FALSE, &rc );
@@ -5200,6 +5207,7 @@ INT_PTR CALLBACK OptionsProc( HWND hDlg, UINT message,
         }
 
         OptionsAddTabs( hDlg, hTabCtrl );
+        curTabSel = ZOOM_PAGE; // the dialog always opens on the Zoom tab
 
         // Configure options
         SendMessage( GetDlgItem( g_OptionsTabs[ZOOM_PAGE].hPage, IDC_HOTKEY), HKM_SETRULES,
@@ -5663,9 +5671,12 @@ INT_PTR CALLBACK OptionsProc( HWND hDlg, UINT message,
         else switch( notify->hdr.code )
         {
         case TCN_SELCHANGE:
+        {
             ShowWindow( g_OptionsTabs[curTabSel].hPage, SW_HIDE );
-            curTabSel = TabCtrl_GetCurSel(hTabCtrl);
+            int sel = TabCtrl_GetCurSel(hTabCtrl);
+            curTabSel = ( sel >= 0 && sel < static_cast<int>(_countof( g_VisibleOptionsTabs )) ) ? g_VisibleOptionsTabs[sel] : ZOOM_PAGE;
             ShowWindow( g_OptionsTabs[curTabSel].hPage, SW_SHOW );
+        }
             break;
         }
         break;
