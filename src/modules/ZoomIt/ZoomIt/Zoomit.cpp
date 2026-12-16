@@ -4061,6 +4061,84 @@ LRESULT CALLBACK CheckboxSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARA
 
 //----------------------------------------------------------------------------
 //
+// HotkeyText
+//
+// Formats a hotkey in HKM_GETHOTKEY format (low byte: virtual key, high byte:
+// HOTKEYF_* modifiers) as text such as "Ctrl+1". Empty if no key is set.
+//
+//----------------------------------------------------------------------------
+std::wstring HotkeyText(WORD hotkey)
+{
+    BYTE vk = LOBYTE(hotkey);
+    BYTE mods = HIBYTE(hotkey);
+    std::wstring text;
+    if (vk != 0)
+    {
+        if (mods & HOTKEYF_CONTROL)
+            text += L"Ctrl+";
+        if (mods & HOTKEYF_SHIFT)
+            text += L"Shift+";
+        if (mods & HOTKEYF_ALT)
+            text += L"Alt+";
+
+        // Get key name using virtual key code
+        UINT scanCode = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
+        if (scanCode != 0)
+        {
+            TCHAR keyName[64] = { 0 };
+            LONG lParamKey = (scanCode << 16);
+            // Set extended key bit for certain keys
+            if ((vk >= VK_PRIOR && vk <= VK_DELETE) ||
+                (vk >= VK_LWIN && vk <= VK_APPS) ||
+                vk == VK_DIVIDE || vk == VK_NUMLOCK)
+            {
+                lParamKey |= (1 << 24);
+            }
+            if (GetKeyNameTextW(lParamKey, keyName, _countof(keyName)) > 0)
+            {
+                text += keyName;
+            }
+            else
+            {
+                // Fallback: use the virtual key character for printable keys
+                if (vk >= '0' && vk <= '9')
+                {
+                    text += static_cast<wchar_t>(vk);
+                }
+                else if (vk >= 'A' && vk <= 'Z')
+                {
+                    text += static_cast<wchar_t>(vk);
+                }
+                else if (vk >= VK_F1 && vk <= VK_F24)
+                {
+                    text += L"F";
+                    text += std::to_wstring(vk - VK_F1 + 1);
+                }
+            }
+        }
+        else
+        {
+            // No scan code, try direct character representation
+            if (vk >= '0' && vk <= '9')
+            {
+                text += static_cast<wchar_t>(vk);
+            }
+            else if (vk >= 'A' && vk <= 'Z')
+            {
+                text += static_cast<wchar_t>(vk);
+            }
+            else if (vk >= VK_F1 && vk <= VK_F24)
+            {
+                text += L"F";
+                text += std::to_wstring(vk - VK_F1 + 1);
+            }
+        }
+    }
+    return text;
+}
+
+//----------------------------------------------------------------------------
+//
 // HotkeyControlSubclassProc
 //
 // Subclass procedure for hotkey controls to handle dark mode colors
@@ -4075,74 +4153,7 @@ LRESULT CALLBACK HotkeyControlSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, 
         {
             // Get the hotkey from the control using HKM_GETHOTKEY
             LRESULT hk = SendMessage(hWnd, HKM_GETHOTKEY, 0, 0);
-            WORD hotkey = LOWORD(hk);
-            BYTE vk = LOBYTE(hotkey);
-            BYTE mods = HIBYTE(hotkey);
-
-            // Build the hotkey text
-            std::wstring text;
-            if (vk != 0)
-            {
-                if (mods & HOTKEYF_CONTROL)
-                    text += L"Ctrl+";
-                if (mods & HOTKEYF_SHIFT)
-                    text += L"Shift+";
-                if (mods & HOTKEYF_ALT)
-                    text += L"Alt+";
-
-                // Get key name using virtual key code
-                UINT scanCode = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
-                if (scanCode != 0)
-                {
-                    TCHAR keyName[64] = { 0 };
-                    LONG lParamKey = (scanCode << 16);
-                    // Set extended key bit for certain keys
-                    if ((vk >= VK_PRIOR && vk <= VK_DELETE) ||
-                        (vk >= VK_LWIN && vk <= VK_APPS) ||
-                        vk == VK_DIVIDE || vk == VK_NUMLOCK)
-                    {
-                        lParamKey |= (1 << 24);
-                    }
-                    if (GetKeyNameTextW(lParamKey, keyName, _countof(keyName)) > 0)
-                    {
-                        text += keyName;
-                    }
-                    else
-                    {
-                        // Fallback: use the virtual key character for printable keys
-                        if (vk >= '0' && vk <= '9')
-                        {
-                            text += static_cast<wchar_t>(vk);
-                        }
-                        else if (vk >= 'A' && vk <= 'Z')
-                        {
-                            text += static_cast<wchar_t>(vk);
-                        }
-                        else if (vk >= VK_F1 && vk <= VK_F24)
-                        {
-                            text += L"F";
-                            text += std::to_wstring(vk - VK_F1 + 1);
-                        }
-                    }
-                }
-                else
-                {
-                    // No scan code, try direct character representation
-                    if (vk >= '0' && vk <= '9')
-                    {
-                        text += static_cast<wchar_t>(vk);
-                    }
-                    else if (vk >= 'A' && vk <= 'Z')
-                    {
-                        text += static_cast<wchar_t>(vk);
-                    }
-                    else if (vk >= VK_F1 && vk <= VK_F24)
-                    {
-                        text += L"F";
-                        text += std::to_wstring(vk - VK_F1 + 1);
-                    }
-                }
-            }
+            std::wstring text = HotkeyText(LOWORD(hk));
 
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hWnd, &ps);
@@ -10756,15 +10767,18 @@ LRESULT APIENTRY MainWndProc(
             // Pop up context menu
             POINT pt;
             GetCursorPos( &pt );
+            // Only the three features this build keeps, in hotkey order, with their current hotkeys.
+            const std::wstring zoomItem = L"&Zoom\t" + HotkeyText( static_cast<WORD>( g_ToggleKey ) );
+            const std::wstring drawItem = L"&Draw\t" + HotkeyText( static_cast<WORD>( g_DrawToggleKey ) );
+            const std::wstring liveItem = L"&Live Zoom\t" + HotkeyText( static_cast<WORD>( g_LiveZoomToggleKey ) );
             hPopupMenu = CreatePopupMenu();
-            InsertMenu( hPopupMenu, 0, MF_BYPOSITION, IDCANCEL, L"E&xit" );
-            InsertMenu( hPopupMenu, 0, MF_BYPOSITION|MF_SEPARATOR, 0, NULL );
-            InsertMenu( hPopupMenu, 0, MF_BYPOSITION | ( g_RecordToggle ? MF_CHECKED : 0 ), IDC_RECORD, L"&Record" );
-            InsertMenu( hPopupMenu, 0, MF_BYPOSITION, IDC_ZOOM, L"&Zoom" );
-            InsertMenu( hPopupMenu, 0, MF_BYPOSITION, IDC_DRAW, L"&Draw" );
-            InsertMenu( hPopupMenu, 0, MF_BYPOSITION, IDC_BREAK, L"&Break Timer" );
-            InsertMenu( hPopupMenu, 0, MF_BYPOSITION|MF_SEPARATOR, 0, NULL );
-            InsertMenu( hPopupMenu, 0, MF_BYPOSITION, IDC_OPTIONS, g_StartedByPowerToys ? L"&Settings" : L"&Options" );
+            AppendMenu( hPopupMenu, MF_STRING, IDC_OPTIONS, g_StartedByPowerToys ? L"&Settings" : L"&Options" );
+            AppendMenu( hPopupMenu, MF_SEPARATOR, 0, NULL );
+            AppendMenu( hPopupMenu, MF_STRING, IDC_ZOOM, zoomItem.c_str() );
+            AppendMenu( hPopupMenu, MF_STRING, IDC_DRAW, drawItem.c_str() );
+            AppendMenu( hPopupMenu, MF_STRING, IDC_LIVE_ZOOM, liveItem.c_str() );
+            AppendMenu( hPopupMenu, MF_SEPARATOR, 0, NULL );
+            AppendMenu( hPopupMenu, MF_STRING, IDCANCEL, L"E&xit" );
             // Apply dark mode theme to the menu
             ApplyDarkModeToMenu( hPopupMenu );
             TrackPopupMenu( hPopupMenu, 0, pt.x , pt.y, 0, hWnd, NULL );
@@ -11793,6 +11807,10 @@ LRESULT APIENTRY MainWndProc(
 
         case IDC_ZOOM:
             PostMessage( hWnd, WM_HOTKEY, ZOOM_HOTKEY, 1 );
+            break;
+
+        case IDC_LIVE_ZOOM:
+            PostMessage( hWnd, WM_HOTKEY, LIVE_HOTKEY, 1 );
             break;
 
         case IDC_RECORD:
